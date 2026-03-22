@@ -1,0 +1,12 @@
+# Secrets — NEVER commit these
+config.py
+*.log
+fastapi.log
+*.pyc
+__pycache__/
+.env
+*.key
+
+# Backup files
+*.bak
+*.tmp

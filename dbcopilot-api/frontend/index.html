@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DBCopilot — Intelligent Database Control Plane</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont,
+                   'Segoe UI', sans-serif;
+      background: #0d1117;
+      color: #e6edf3;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Header ── */
+    .header {
+      background: #161b22;
+      border-bottom: 1px solid #30363d;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .header-left { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 36px; height: 36px;
+      background: linear-gradient(135deg, #238636, #1f6feb);
+      border-radius: 8px;
+      display: flex; align-items: center;
+      justify-content: center;
+      font-size: 18px; font-weight: 700;
+    }
+    .header h1 { font-size: 18px; font-weight: 600; }
+    .header p  { font-size: 12px; color: #8b949e; margin-top: 2px; }
+    .status-badge {
+      background: #0d1117;
+      border: 1px solid #30363d;
+      border-radius: 20px;
+      padding: 4px 12px;
+      font-size: 12px;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .status-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: #3fb950;
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.4; }
+    }
+
+    /* ── Main Layout ── */
+    .main {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* ── Sidebar ── */
+    .sidebar {
+      width: 260px;
+      background: #161b22;
+      border-right: 1px solid #30363d;
+      padding: 16px;
+      overflow-y: auto;
+      flex-shrink: 0;
+    }
+    .sidebar-title {
+      font-size: 11px;
+      font-weight: 600;
+      color: #8b949e;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      margin-bottom: 12px;
+    }
+    .stat-card {
+      background: #0d1117;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 8px;
+    }
+    .stat-card .label {
+      font-size: 11px;
+      color: #8b949e;
+      margin-bottom: 4px;
+    }
+    .stat-card .value {
+      font-size: 22px;
+      font-weight: 700;
+      color: #3fb950;
+    }
+    .stat-card .sub {
+      font-size: 11px;
+      color: #8b949e;
+      margin-top: 2px;
+    }
+
+    .server-list { margin-top: 16px; }
+    .server-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      margin-bottom: 4px;
+      cursor: pointer;
+      font-size: 13px;
+      transition: background 0.15s;
+    }
+    .server-item:hover { background: #21262d; }
+    .tier-badge {
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-weight: 600;
+      margin-left: auto;
+    }
+    .tier-1 { background: #3d1f1f; color: #f85149; }
+    .tier-2 { background: #2d2000; color: #d29922; }
+    .tier-3 { background: #0d2818; color: #3fb950; }
+    .server-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: #3fb950;
+      flex-shrink: 0;
+    }
+
+    .quick-title {
+      font-size: 11px;
+      font-weight: 600;
+      color: #8b949e;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      margin: 16px 0 8px;
+    }
+    .quick-btn {
+      width: 100%;
+      background: #21262d;
+      border: 1px solid #30363d;
+      border-radius: 6px;
+      color: #e6edf3;
+      padding: 8px 10px;
+      font-size: 12px;
+      text-align: left;
+      cursor: pointer;
+      margin-bottom: 4px;
+      transition: background 0.15s;
+    }
+    .quick-btn:hover { background: #30363d; }
+
+    /* ── Chat Area ── */
+    .chat-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .messages::-webkit-scrollbar { width: 6px; }
+    .messages::-webkit-scrollbar-track { background: transparent; }
+    .messages::-webkit-scrollbar-thumb {
+      background: #30363d; border-radius: 3px;
+    }
+
+    /* Welcome screen */
+    .welcome {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      flex: 1;
+      text-align: center;
+      padding: 40px;
+      color: #8b949e;
+    }
+    .welcome .icon {
+      font-size: 48px; margin-bottom: 16px;
+    }
+    .welcome h2 {
+      font-size: 22px;
+      color: #e6edf3;
+      margin-bottom: 8px;
+    }
+    .welcome p { font-size: 14px; line-height: 1.6; }
+
+    /* Message bubbles */
+    .message {
+      display: flex;
+      gap: 12px;
+      max-width: 85%;
+      animation: fadeIn 0.2s ease;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .message.user  { align-self: flex-end; flex-direction: row-reverse; }
+    .message.bot   { align-self: flex-start; }
+
+    .avatar {
+      width: 32px; height: 32px;
+      border-radius: 50%;
+      display: flex; align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      flex-shrink: 0;
+    }
+    .avatar.user { background: #1f6feb; }
+    .avatar.bot  { background: #238636; }
+
+    .bubble {
+      padding: 12px 16px;
+      border-radius: 12px;
+      font-size: 14px;
+      line-height: 1.6;
+      max-width: 100%;
+    }
+    .message.user .bubble {
+      background: #1f6feb;
+      border-bottom-right-radius: 4px;
+    }
+    .message.bot .bubble {
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-bottom-left-radius: 4px;
+      white-space: pre-wrap;
+    }
+
+    /* Typing indicator */
+    .typing .bubble {
+      display: flex; gap: 4px;
+      align-items: center;
+      padding: 14px 16px;
+    }
+    .typing .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: #8b949e;
+      animation: bounce 1.2s infinite;
+    }
+    .typing .dot:nth-child(2) { animation-delay: 0.2s; }
+    .typing .dot:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes bounce {
+      0%, 80%, 100% { transform: translateY(0); }
+      40%            { transform: translateY(-6px); }
+    }
+
+    /* ── Input Area ── */
+    .input-area {
+      padding: 16px 24px 20px;
+      background: #0d1117;
+      border-top: 1px solid #30363d;
+    }
+    .input-wrap {
+      display: flex;
+      gap: 10px;
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 12px;
+      padding: 10px 14px;
+      transition: border-color 0.15s;
+    }
+    .input-wrap:focus-within { border-color: #1f6feb; }
+    #question {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: #e6edf3;
+      font-size: 14px;
+      resize: none;
+      max-height: 120px;
+      line-height: 1.5;
+    }
+    #question::placeholder { color: #8b949e; }
+    .send-btn {
+      background: #238636;
+      border: none;
+      border-radius: 8px;
+      width: 36px; height: 36px;
+      cursor: pointer;
+      display: flex; align-items: center;
+      justify-content: center;
+      transition: background 0.15s;
+      flex-shrink: 0;
+      align-self: flex-end;
+    }
+    .send-btn:hover    { background: #2ea043; }
+    .send-btn:disabled { background: #21262d; cursor: not-allowed; }
+    .send-btn svg { width: 16px; height: 16px; fill: white; }
+    .input-hint {
+      font-size: 11px;
+      color: #8b949e;
+      margin-top: 8px;
+      text-align: center;
+    }
+
+    /* Sync bar */
+    .sync-bar {
+      background: #161b22;
+      border-bottom: 1px solid #30363d;
+      padding: 6px 24px;
+      font-size: 11px;
+      color: #8b949e;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .sync-bar span { color: #3fb950; }
+  </style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header">
+  <div class="header-left">
+    <div class="logo">DB</div>
+    <div>
+      <h1>DBCopilot</h1>
+      <p>Intelligent Database Control Plane</p>
+    </div>
+  </div>
+  <div class="status-badge">
+    <div class="status-dot"></div>
+    <span id="status-text">Connecting...</span>
+  </div>
+</div>
+
+<!-- Sync bar -->
+<div class="sync-bar">
+  <span>●</span>
+  <span id="sync-info">Loading inventory...</span>
+</div>
+
+<!-- Main -->
+<div class="main">
+
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="sidebar-title">Fleet Summary</div>
+
+    <div class="stat-card">
+      <div class="label">Total Servers</div>
+      <div class="value" id="total-servers">—</div>
+      <div class="sub">Postgres fleet</div>
+    </div>
+
+    <div class="stat-card">
+      <div class="label">Total Databases</div>
+      <div class="value" id="total-dbs">—</div>
+      <div class="sub">Discovered</div>
+    </div>
+
+    <div class="server-list">
+      <div class="sidebar-title">Servers</div>
+      <div id="server-list">
+        <div style="color:#8b949e;font-size:12px">Loading...</div>
+      </div>
+    </div>
+
+    <div class="quick-title">Quick Questions</div>
+    <button class="quick-btn"
+      onclick="sendQuick('How many Postgres servers do I have?')">
+      📊 Server count
+    </button>
+    <button class="quick-btn"
+      onclick="sendQuick('Which server is the primary?')">
+      🎯 Who is primary?
+    </button>
+    <button class="quick-btn"
+      onclick="sendQuick('List all Tier-3 servers')">
+      🟢 Tier-3 servers
+    </button>
+    <button class="quick-btn"
+      onclick="sendQuick('What EDB version are my servers running?')">
+      📦 EDB versions
+    </button>
+    <button class="quick-btn"
+      onclick="sendQuick('Are all servers running the same version?')">
+      ⚠️ Version check
+    </button>
+    <button class="quick-btn"
+      onclick="sendQuick('Give me a full health summary of my database fleet')">
+      🏥 Health summary
+    </button>
+    <button class="quick-btn"
+      onclick="sendQuick('As a DBA what should I be concerned about?')">
+      🔍 DBA concerns
+    </button>
+    <button class="quick-btn"
+      onclick="sendQuick('When was the last inventory sync?')">
+      🔄 Last sync
+    </button>
+  </div>
+
+  <!-- Chat -->
+  <div class="chat-area">
+    <div class="sync-bar" style="border-top:none;border-bottom:1px solid #30363d">
+    </div>
+
+    <div class="messages" id="messages">
+      <div class="welcome" id="welcome">
+        <div class="icon">🤖</div>
+        <h2>Welcome to DBCopilot</h2>
+        <p>Ask me anything about your database fleet.<br>
+           I have real-time access to your inventory.</p>
+      </div>
+    </div>
+
+    <div class="input-area">
+      <div class="input-wrap">
+        <textarea id="question" rows="1"
+          placeholder="Ask about your database fleet..."
+          onkeydown="handleKey(event)"
+          oninput="autoResize(this)"></textarea>
+        <button class="send-btn" id="send-btn" onclick="sendMessage()">
+          <svg viewBox="0 0 24 24">
+            <path d="M2 21l21-9L2 3v7l15 2-15 2v7z"/>
+          </svg>
+        </button>
+      </div>
+      <div class="input-hint">
+        Press Enter to send · Shift+Enter for new line
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const API = 'http://192.168.56.155:8000';
+
+// ── Load inventory on startup ──
+async function loadInventory() {
+  try {
+    const [summaryRes, serversRes] = await Promise.all([
+      fetch(`${API}/inventory/summary`),
+      fetch(`${API}/inventory/servers`)
+    ]);
+    const summary = await summaryRes.json();
+    const servers = await serversRes.json();
+
+    // Update status
+    document.getElementById('status-text').textContent = 'Connected';
+
+    // Update stats
+    document.getElementById('total-servers').textContent =
+      servers.total_servers || 0;
+
+    const totalDbs = summary.data.reduce(
+      (a, b) => a + parseInt(b.database_count), 0
+    );
+    document.getElementById('total-dbs').textContent = totalDbs;
+
+    // Update sync bar
+    document.getElementById('sync-info').textContent =
+      `Fleet: ${servers.total_servers} servers · ` +
+      `${totalDbs} databases · Auto-sync every 30 mins`;
+
+    // Build server list
+    const list = document.getElementById('server-list');
+    list.innerHTML = '';
+    servers.data.forEach(s => {
+      const tier = s.tier || 3;
+      const label = tier == 1 ? 'T1' : tier == 2 ? 'T2' : 'T3';
+      const cls   = `tier-${tier}`;
+      list.innerHTML += `
+        <div class="server-item"
+          onclick="sendQuick('Tell me about ${s.hostname}')">
+          <div class="server-dot"></div>
+          <span>${s.hostname}</span>
+          <span class="tier-badge ${cls}">${label}</span>
+        </div>`;
+    });
+
+  } catch(e) {
+    document.getElementById('status-text').textContent = 'Offline';
+    document.getElementById('sync-info').textContent =
+      'Cannot connect to DBCopilot API';
+  }
+}
+
+// ── Send message ──
+async function sendMessage() {
+  const input = document.getElementById('question');
+  const question = input.value.trim();
+  if (!question) return;
+
+  // Hide welcome
+  const welcome = document.getElementById('welcome');
+  if (welcome) welcome.remove();
+
+  // Add user message
+  addMessage('user', question);
+  input.value = '';
+  autoResize(input);
+
+  // Disable send button
+  const btn = document.getElementById('send-btn');
+  btn.disabled = true;
+
+  // Show typing indicator
+  const typingId = addTyping();
+
+  try {
+    const res = await fetch(`${API}/chat/`, {
+      method:  'POST',
+      headers: {'Content-Type': 'application/json'},
+      body:    JSON.stringify({ question })
+    });
+    const data = await res.json();
+
+    removeTyping(typingId);
+
+    if (data.answer) {
+      addMessage('bot', data.answer);
+    } else if (data.detail) {
+      addMessage('bot', '⚠️ Error: ' + data.detail);
+    }
+
+  } catch(e) {
+    removeTyping(typingId);
+    addMessage('bot', '⚠️ Cannot reach DBCopilot API. Is FastAPI running?');
+  }
+
+  btn.disabled = false;
+  scrollBottom();
+}
+
+// ── Quick question ──
+function sendQuick(q) {
+  document.getElementById('question').value = q;
+  sendMessage();
+}
+
+// ── Add message ──
+function addMessage(role, text) {
+  const msgs = document.getElementById('messages');
+  const div  = document.createElement('div');
+  div.className = `message ${role}`;
+  const icon = role === 'user' ? '👤' : '🤖';
+  div.innerHTML = `
+    <div class="avatar ${role}">${icon}</div>
+    <div class="bubble">${escapeHtml(text)}</div>`;
+  msgs.appendChild(div);
+  scrollBottom();
+  return div;
+}
+
+// ── Typing indicator ──
+function addTyping() {
+  const msgs = document.getElementById('messages');
+  const id   = 'typing-' + Date.now();
+  const div  = document.createElement('div');
+  div.className = 'message bot typing';
+  div.id = id;
+  div.innerHTML = `
+    <div class="avatar bot">🤖</div>
+    <div class="bubble">
+      <div class="dot"></div>
+      <div class="dot"></div>
+      <div class="dot"></div>
+    </div>`;
+  msgs.appendChild(div);
+  scrollBottom();
+  return id;
+}
+
+function removeTyping(id) {
+  const el = document.getElementById(id);
+  if (el) el.remove();
+}
+
+// ── Helpers ──
+function scrollBottom() {
+  const msgs = document.getElementById('messages');
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function escapeHtml(text) {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/\n/g, '<br>');
+}
+
+function handleKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
+  }
+}
+
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+}
+
+// ── Init ──
+loadInventory();
+</script>
+</body>
+</html>
